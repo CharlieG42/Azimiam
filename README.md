@@ -21,7 +21,7 @@ flowchart LR
 
 - 📷 Photo (caméra ou galerie) → analyse par modèle de vision (Mistral Pixtral par défaut, tout endpoint « chat completions » compatible OpenAI convient) ; l'IA renvoie des noms courts (« Lasagne ») rapprochés de la base par mots avec bonus début de nom (v0.6.1 : fini les « Steak haché » pour une lasagne décrite en longueur)
 - ✏️ Correction rapide : quantité en direct, édition nom + valeurs / 100 g, suppression de ligne
-- 🥗 Mini-base locale de ~120 aliments courants avec alias de recherche (accents, synonymes), complétée par les aliments que vous ajoutez
+- 🥗 Mini-base locale de ~135 aliments courants (v0.8.3 : raclette, tome, bleu, fourme, roquefort, cheddar, croque-monsieur, soupe paysanne, plats du terroir, pastis…) avec alias de recherche (accents, synonymes), complétée par les aliments que vous ajoutez
 - ➕ Ajout manuel **intégré à l'écran d'ajout** (champ + suggestions de la base + « Saisie libre »), sans boîte de dialogue bloquante
 - 📊 Journal quotidien : total vs objectifs (calories, protéines, glucides, lipides), navigation entre les jours ; **un repas saisi depuis la page d'une journée est daté de cette journée** (v0.6.2 : fini le dîner d'hier enregistré « aujourd'hui »), la journée est visible et modifiable dans l'écran d'ajout, et **la date d'un repas se corrige depuis l'écran de modification** (l'heure enregistrée est conservée : les étiquettes Petit-déjeuner/Déjeuner/Collation/Dîner suffisent) ; toute suppression par swipe (repas, favori, séance sportive, pesée, aliment perso) **demande une confirmation** (v0.7.6) — fini les mauvaises manip, Annuler ramène la carte en place ; **plus de bouton flottant d'ajout** (v0.8.1) : le bouton « Ajouter un repas » du corps de l'écran suffit (il doublonnait), et les raccourcis du centre de l'accueil incluent désormais la **pesée du jour**
 - 🧭 Barre d'accueil épurée (v0.6.4) : tiroir ☰ pour la navigation (Progression & IMC, Activités, Plan, Réglages…) et un bouton direct **Aujourd'hui** pour revenir à la journée en cours — l'ancien menu ⋮, qui doublonnait le tiroir, a été retiré
@@ -53,7 +53,7 @@ lib/
     favori.dart               # FavoriRepas : snapshot JSON + empreinte
     activite.dart            # ActiviteSport : type, durée, distance, dénivelé, kcal
   data/
-    mini_base.dart            # ~120 aliments, valeurs / 100 g (approx. CIQUAL)
+    mini_base.dart            # ~135 aliments, valeurs / 100 g (approx. CIQUAL)
   services/
     service_ia.dart           # appel vision + parseur JSON tolérant (testé)
     service_nutrition.dart    # normalisation, matching, suggestions (testé)
