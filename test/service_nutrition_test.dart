@@ -91,7 +91,11 @@ void main() {
       expect(ServiceNutrition.suggestions(' ').length, 0);
       final s = ServiceNutrition.suggestions('pa');
       expect(s.length, lessThanOrEqualTo(6));
-      expect(s.map((a) => a.nom), contains('Pâtes cuites'));
+      // Pertinence vérifiée sur un préfixe moins ambigu : la base
+      // élargie (v0.8.3) ajoute d'autres « pa… » (Parmesan, Pastis,
+      // Pain complet…) qui bousculent les 6 premiers de « pa ».
+      final s2 = ServiceNutrition.suggestions('pates');
+      expect(s2.map((a) => a.nom), contains('Pâtes cuites'));
     });
 
     test('multi-mots : « blanc poulet » suggère le poulet', () {

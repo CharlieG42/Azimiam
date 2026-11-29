@@ -20,7 +20,7 @@ class Aliment {
   Aliment(this.nom, this.alias, this.valeurs, {this.perso = false, this.id});
 }
 
-/// Mini-base locale d'aliments courants (~110), valeurs APPROXIMATIVES
+/// Mini-base locale d'aliments courants (~135), valeurs APPROXIMATIVES
 /// pour 100 g inspirées de la table CIQUAL (ANSES).
 ///
 /// ⚠️ Ces valeurs sont une version raccourcie pour le prototype : la
@@ -206,7 +206,7 @@ class BaseAliments {
         v(95, 8, 3.5, 4.3, sucres: 3.5)),
     Aliment('Lait demi-écrémé', ['lait', 'lait demi ecreme', 'verre de lait'],
         v(47, 3.3, 4.7, 1.7, sucres: 4.7)),
-    Aliment('Emmental', ['emmental', 'gruyere', 'raclette', 'fromage a fondre'],
+    Aliment('Emmental', ['emmental', 'gruyere', 'fromage a fondre'],
         v(380, 27, 0, 29, sel: 1.2)),
     Aliment('Camembert', ['camembert', 'brie'], v(300, 19, 1, 24, sel: 2.5)),
     Aliment('Comté', ['comte', 'comte vieux', 'beaufort'],
@@ -214,6 +214,28 @@ class BaseAliments {
     Aliment('Mozzarella', ['mozzarella', 'bocconcini'], v(280, 20, 2, 21)),
     Aliment('Fromage de chèvre', ['chevre', 'fromage de chevre', 'crottin'],
         v(320, 19, 1, 26, sel: 2)),
+    Aliment('Raclette', ['raclette', 'fromage a raclette', 'fromage fondu'],
+        v(348, 24.6, 0.7, 27.5, sel: 1.9)),
+    Aliment('Tome de Savoie',
+        ['tome', 'tomme', 'tome de savoie', 'tomme de savoie', 'tomme fraiche'],
+        v(264, 22.4, 1, 20.5, sel: 1.5)),
+    Aliment('Bleu d\'Auvergne',
+        ['bleu', 'fromage bleu', 'bleu d auvergne', 'fromage a moisissures'],
+        v(357, 21, 1, 29.5, sel: 3.1)),
+    Aliment('Fourme de Montbrison',
+        ['fourme', 'fourme de montbrison', 'fourme d ambert', 'fourmee'],
+        v(351, 21, 0.5, 28, sel: 2.5)),
+    Aliment('Roquefort',
+        ['roquefort', 'fromage de brebis', 'bleu de brebis'],
+        v(369, 21.5, 0.5, 30.6, sel: 3.5)),
+    Aliment('Reblochon', ['reblochon', 'fromage a tartiflette'],
+        v(330, 16.7, 0.5, 27.5, sel: 1.2)),
+    Aliment('Cheddar', ['cheddar', 'cheddar rape', 'fromage anglais'],
+        v(402, 25, 1.3, 33, sel: 1.6)),
+    Aliment('Feta', ['feta', 'feta grecque', 'fromage frais de brebis'],
+        v(264, 14, 4, 21, sel: 2.9)),
+    Aliment('Parmesan', ['parmesan', 'parmigiano', 'fromage rape'],
+        v(431, 32, 0.5, 28.6, sel: 1.6)),
     Aliment('Beurre', ['beurre', 'beurre doux'], v(745, 0.7, 0.6, 82)),
     Aliment('Crème fraîche', ['creme', 'creme fraiche', 'creme epaisse'],
         v(380, 2.5, 3, 40)),
@@ -332,6 +354,20 @@ class BaseAliments {
         'Soupe de nouilles asiatique',
         ['soupe de nouilles', 'ramen', 'pho', 'bouillon de nouilles'],
         v(80, 4, 10, 2)),
+    Aliment('Soupe paysanne',
+        ['soupe paysanne', 'potage paysanne', 'soupe de pommes de terre', 'soupe au lard'],
+        v(85, 2.5, 9, 3.5, fibres: 1.5)),
+    Aliment('Croque-monsieur',
+        ['croque monsieur', 'croque', 'croque madame', 'toast jambon fromage'],
+        v(300, 12, 27, 15)),
+    Aliment('Hachis parmentier',
+        ['hachis', 'parmentier', 'hachis parmentier', 'shepherd s pie'],
+        v(130, 6, 12, 6.5, fibres: 1.2)),
+    Aliment('Cassoulet', ['cassoulet', 'cassoulet toulousain', 'cassoulet de castelnaudary'],
+        v(155, 8, 14, 7.5)),
+    Aliment('Blanquette de veau',
+        ['blanquette', 'blanquette de veau', 'ragout de veau', 'estouffade'],
+        v(110, 9, 5, 6)),
 
     // ---- Végétal / substituts ----
     Aliment('Falafel', ['falafels', 'falafel', 'crepes de pois chiches'],
@@ -367,5 +403,9 @@ class BaseAliments {
     Aliment('Bière', ['biere', 'blonde', 'pinte de biere'], v(43, 0.5, 3.6, 0)),
     Aliment(
         'Vin rouge', ['vin', 'vin rouge', 'verre de vin'], v(85, 0.1, 2.6, 0)),
+    Aliment('Pastis', ['ricard', 'pastis', 'pernod', 'anisette', 'pastis 51'],
+        v(50, 0, 5.5, 0, sucres: 5.5)),
+    Aliment('Cidre', ['cidre', 'cidre brut', 'verre de cidre'],
+        v(50, 0.1, 4.5, 0)),
   ];
 }
