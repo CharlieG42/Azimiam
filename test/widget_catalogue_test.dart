@@ -46,8 +46,8 @@ void main() {
     await tester.pumpWidget(hote(catalogue));
     await tester.pumpAndSettle();
 
-    // Titre avec le nombre total (136 base + 1 perso, v0.8.3).
-    expect(find.text('Catalogue d\'aliments (137)'), findsOneWidget);
+    // Titre avec le nombre total (137 base + 1 perso, v0.8.4).
+    expect(find.text('Catalogue d\'aliments (138)'), findsOneWidget);
 
     // L'aliment perso est là, marqué « Perso » (viewport très haut pour
     // forcer la liste paresseuse à tout construire).

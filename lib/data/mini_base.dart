@@ -20,7 +20,7 @@ class Aliment {
   Aliment(this.nom, this.alias, this.valeurs, {this.perso = false, this.id});
 }
 
-/// Mini-base locale d'aliments courants (~135), valeurs APPROXIMATIVES
+/// Mini-base locale d'aliments courants (~136), valeurs APPROXIMATIVES
 /// pour 100 g inspirées de la table CIQUAL (ANSES).
 ///
 /// ⚠️ Ces valeurs sont une version raccourcie pour le prototype : la
@@ -315,6 +315,10 @@ class BaseAliments {
         v(380, 8, 80, 2, fibres: 5, sucres: 30)),
     Aliment('Muesli', ['muesli', 'granola'],
         v(370, 10, 60, 8, fibres: 8, sucres: 15)),
+    Aliment(
+        'Brioche',
+        ['brioche de noel', 'pain brioche', 'brioche au beurre', 'viennois'],
+        v(357, 7.4, 51, 12, sucres: 26)),
 
     // ---- Plats composés ----
     Aliment('Pizza', ['pizza', 'part de pizza', 'margherita', 'pizza reine'],

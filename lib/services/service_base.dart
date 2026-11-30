@@ -591,6 +591,29 @@ class ServiceBase {
     return null;
   }
 
+  /// Met à jour un aliment personnalisé existant (v0.8.4 : modification
+  /// depuis l'écran « Mes aliments » des réglages).
+  Future<void> majAlimentPerso(Aliment aliment) async {
+    final db = await base;
+    final nb = await db.update(
+      'aliments_perso',
+      {
+        'nom': aliment.nom,
+        'alias': jsonEncode(aliment.alias),
+        'kcal100': aliment.valeurs.kcal,
+        'prot100': aliment.valeurs.proteines,
+        'gluc100': aliment.valeurs.glucides,
+        'lip100': aliment.valeurs.lipides,
+      },
+      where: 'id = ?',
+      whereArgs: [aliment.id],
+    );
+    if (nb == 0) {
+      throw Exception(
+          'Aliment personnel introuvable (id ${aliment.id}).');
+    }
+  }
+
   Future<void> supprimerAlimentPerso(int id) async {
     final db = await base;
     await db.delete('aliments_perso', where: 'id = ?', whereArgs: [id]);

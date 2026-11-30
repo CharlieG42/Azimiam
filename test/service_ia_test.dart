@@ -76,4 +76,69 @@ void main() {
           throwsFormatException);
     });
   });
+
+  group('ServiceIa.filtre non-comestibles (v0.8.4)', () {
+    test('estNonComestible reconnaît les objets renvoyés à tort', () {
+      expect(ServiceIa.estNonComestible('Emballage plastique'), isTrue);
+      expect(ServiceIa.estNonComestible('Papier aluminium'), isTrue);
+      expect(ServiceIa.estNonComestible('Étiquettes alimentaires'), isTrue);
+      expect(ServiceIa.estNonComestible('Barquette en carton'), isTrue);
+    });
+
+    test('estNonComestible laisse passer les vrais aliments', () {
+      expect(ServiceIa.estNonComestible('Poulet grillé'), isFalse);
+      expect(ServiceIa.estNonComestible('Brioche de Noël'), isFalse);
+      expect(ServiceIa.estNonComestible('Cassoulet'), isFalse);
+    });
+
+    test('parseJsonItems écarte les objets non comestibles du repas', () {
+      // Cas réel signalé par Charlie : l'analyse d'une brioche emballée
+      // listait emballage, étiquettes et papier aluminium.
+      final r = ServiceIa.parseJsonItems(
+          '[{"nom": "Brioche de Noël", "grammes": 200, "confiance": 0.7},'
+          ' {"nom": "Chocolat au lait", "grammes": 30, "confiance": 0.6},'
+          ' {"nom": "Emballage plastique", "grammes": 5, "confiance": 0.9},'
+          ' {"nom": "Étiquettes alimentaires", "grammes": 3, "confiance": 0.9},'
+          ' {"nom": "Papier aluminium", "grammes": 8, "confiance": 0.9}]');
+      expect(r.length, 2);
+      expect(r.map((a) => a.nom), containsAll(['Brioche de Noël', 'Chocolat au lait']));
+    });
+  });
+
+  group('ServiceIa.parseProposition (valeurs suggérées, v0.8.4)', () {
+    test('objet JSON pur', () {
+      final v = ServiceIa.parseProposition(
+          '{"kcal": 250, "proteines": 26, "glucides": 0, "lipides": 15}');
+      expect(v.kcal, 250);
+      expect(v.proteines, 26);
+      expect(v.glucides, 0);
+      expect(v.lipides, 15);
+    });
+
+    test('fences markdown et texte autour', () {
+      final v = ServiceIa.parseProposition(
+          'Voici les valeurs :\n```json\n{"kcal": 357, "proteines": 7, "glucides": 51, "lipides": 12}\n```\nBon appétit !');
+      expect(v.kcal, 357);
+      expect(v.glucides, 51);
+    });
+
+    test('bornes réalistes : kcal plafonnées, macros bornés', () {
+      final v = ServiceIa.parseProposition(
+          '{"kcal": 5000, "proteines": -3, "glucides": 120, "lipides": 40}');
+      expect(v.kcal, 900);
+      expect(v.proteines, 0);
+      expect(v.glucides, 100);
+      expect(v.lipides, 40);
+    });
+
+    test('réponse d\'erreur du modèle jette AiException', () {
+      expect(() => ServiceIa.parseProposition('{"erreur": "inconnu"}'),
+          throwsA(isA<AiException>()));
+    });
+
+    test('sans calories : AiException', () {
+      expect(() => ServiceIa.parseProposition('{"proteines": 3}'),
+          throwsA(isA<AiException>()));
+    });
+  });
 }

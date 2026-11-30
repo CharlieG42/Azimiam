@@ -5,8 +5,10 @@ import '../models/profil.dart';
 import '../services/service_base.dart';
 import '../services/service_imc.dart';
 import '../services/service_reglages.dart';
+import '../state/catalogue.dart';
 import '../state/journal.dart';
 import '../state/progression.dart';
+import 'aliments_perso_ecran.dart';
 
 /// Réglages : clé API Mistral, modèle de vision, objectifs quotidiens.
 
@@ -221,6 +223,26 @@ class _ReglagesEcranState extends State<ReglagesEcran> {
                         ),
                       ),
                     ),
+
+                  // ----- Mes aliments (v0.8.4) -----
+                  Card(
+                    child: ListTile(
+                      key: const Key('entreeMesAliments'),
+                      leading: const Icon(Icons.restaurant_menu),
+                      title: const Text('Mes aliments personnalisés'),
+                      subtitle: Text(
+                          '${context.watch<Catalogue>().perso.length} aliment(s) : '
+                          'création manuelle (aide IA pour les valeurs), '
+                          'modification, suppression.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const AlimentsPersoEcran()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
 
                   // ----- Couche IA -----
                   Card(

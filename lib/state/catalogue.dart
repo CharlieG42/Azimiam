@@ -72,6 +72,45 @@ class Catalogue extends ChangeNotifier {
     return null;
   }
 
+  /// Modifie un aliment personnalisé existant (v0.8.4 : écran « Mes
+  /// aliments » des réglages). Renvoie null si tout s'est bien passé,
+  /// sinon un message d'erreur lisible.
+  Future<String?> modifier({
+    required Aliment aliment,
+    required String nom,
+    required List<String> alias,
+    required ValeursNutritionnelles valeurs,
+  }) async {
+    if (!aliment.perso || aliment.id == null) {
+      return 'Seuls les aliments que vous avez ajoutés sont modifiables.';
+    }
+    final nomNet = nom.trim();
+    if (nomNet.isEmpty) return 'Donnez un nom à l\'aliment.';
+    if (valeurs.kcal <= 0) {
+      return 'Les calories pour 100 g doivent être supérieures à 0.';
+    }
+    // Doublon : base ou autre aliment perso, même nom normalisé
+    // (l'aliment modifié s'ignore lui-même).
+    for (final existant in tous) {
+      if (existant.id == aliment.id && existant.perso) continue;
+      if (ServiceNutrition.normalise(existant.nom) ==
+          ServiceNutrition.normalise(nomNet)) {
+        return '« $nomNet » est déjà dans le catalogue.';
+      }
+    }
+    final nettoyes = alias
+        .map((a) => a.trim())
+        .where((a) =>
+            a.isNotEmpty &&
+            ServiceNutrition.normalise(a) !=
+                ServiceNutrition.normalise(nomNet))
+        .toList();
+    await _base.majAlimentPerso(
+        Aliment(nomNet, nettoyes, valeurs, perso: true, id: aliment.id));
+    await charger();
+    return null;
+  }
+
   /// Supprime un aliment personnalisé (jamais un aliment de la base).
   Future<void> supprimer(Aliment aliment) async {
     if (!aliment.perso || aliment.id == null) return;

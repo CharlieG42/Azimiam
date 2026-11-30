@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/mini_base.dart';
 import '../services/service_nutrition.dart';
 import '../state/catalogue.dart';
+import '../widgets/aide_ia_aliment.dart';
 import '../widgets/dialog_nouvel_aliment.dart';
 import '../widgets/dialogue_confirmation.dart';
 
@@ -58,6 +59,7 @@ class _CatalogueEcranState extends State<CatalogueEcran> {
     final cree = await showDialog<AlimentCree>(
       context: context,
       builder: (context) => DialogNouvelAliment(
+        onDemandeIa: (nom) => suggererValeursIa(context, nom),
         onValide: (nom, alias, valeurs) =>
             context.read<Catalogue>().ajouter(
                   nom: nom,
