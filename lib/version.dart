@@ -1,2 +1,2 @@
 /// Version embarquée (regénérée par la CI au build).
-const String kVersionApp = '0.8.3+29';
+const String kVersionApp = '0.8.4+30';

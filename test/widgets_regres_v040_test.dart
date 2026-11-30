@@ -187,6 +187,8 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => Journal()),
         ChangeNotifierProvider(create: (_) => Progression()),
+        // v0.8.4 : les réglages affichent le nombre d'aliments perso.
+        ChangeNotifierProvider(create: (_) => Catalogue()),
       ],
       child: const MaterialApp(home: ReglagesEcran()),
     ));

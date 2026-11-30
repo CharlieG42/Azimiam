@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/valeurs.dart';
+
 /// Erreur métier de la couche IA.
 class AiException implements Exception {
   final String message;
@@ -45,12 +47,44 @@ class ServiceIa {
 Tu es un expert en nutrition. Analyse la photo de ce repas.
 1. Identifie chaque aliment ou boisson visible, y compris les sauces et matières grasses apparentes.
 2. Estime la quantité de chacun en grammes. Repères : assiette ≈ 26 cm de diamètre, fourchette ≈ 20 cm, canette ≈ 330 ml, tranche de pain ≈ 40 g, steak ≈ 150 g.
-3. Réponds UNIQUEMENT par un tableau JSON valide, sans aucun texte autour, au format exact :
+3. Ne liste JAMAIS les objets non comestibles : emballage, plastique, papier aluminium, étiquette, barquette, carton, couverts, vaisselle, décoration. Si un aliment est encore dans son emballage, estime uniquement la part comestible et nomme l'aliment, pas l'emballage.
+4. Réponds UNIQUEMENT par un tableau JSON valide, sans aucun texte autour, au format exact :
 [{"nom": "Poulet grillé", "grammes": 150, "confiance": 0.8}]
 - "nom" : nom français COURT et SIMPLE, 1 à 4 mots max, SANS parenthèses ni descriptions. Si le plat est un classique nommé, donne directement son nom (ex. « Lasagne », « Quiche lorraine », « Couscous », « Gratin dauphinois ») avec sa quantité totale ; sinon, décompose en composants simples (« Poulet grillé », « Riz blanc », « Haricots verts »). Bannis les tournures comme « Biscuit sec type petit-beurre » ou « Crème pâtissière ou crème dessert » : écris « Biscuit », « Crème dessert ».
 - "grammes" : nombre (les boissons aussi, en grammes ≈ millilitres).
 - "confiance" : nombre entre 0 et 1 (0 = très incertain).
 ''';
+
+  /// Mots signalant un objet non comestible renvoyé par le modèle (v0.8.4 :
+  /// une analyse photo listait « Emballage plastique 5 g », « Étiquettes
+  /// alimentaires 3 g », « Papier aluminium 8 g » comme lignes du repas).
+  /// Le prompt l'interdit déjà ; ce filtre est le repli défensif côté app.
+  static const List<String> nonComestibles = [
+    'emballage',
+    'plastique',
+    'etiquette',
+    'aluminium',
+    'papier',
+    'carton',
+    'barquette',
+    'couvert',
+    'fourchette',
+    'couteau',
+    'cuillere',
+    'assiette',
+    'serviette',
+    'opercule',
+    'bouchon',
+    'paille',
+    'film alimentaire',
+  ];
+
+  /// Vrai si le nom correspond à un objet non comestible (filtre de
+  /// sécurité des analyses photo).
+  static bool estNonComestible(String nom) {
+    final n = nom.toLowerCase().replaceAll('é', 'e').replaceAll('è', 'e');
+    return nonComestibles.any((mot) => n.contains(mot));
+  }
 
   /// Analyse les octets JPEG/PNG de la photo et renvoie les aliments détectés.
   Future<List<AnalyseIa>> analyserPhoto(List<int> octetsImage) async {
@@ -149,6 +183,9 @@ Tu es un expert en nutrition. Analyse la photo de ce repas.
           '';
       final nom = nomBrut.toString().trim();
       if (nom.isEmpty) continue;
+      // v0.8.4 : l'IA n'est pas infaillible, elle a déjà renvoyé
+      // « Emballage plastique » comme aliment d'un repas.
+      if (estNonComestible(nom)) continue;
 
       final grammes = _versDouble(
         champs['grammes'] ??
@@ -181,6 +218,98 @@ Tu es un expert en nutrition. Analyse la photo de ce repas.
       return double.tryParse(match.group(0)!.replaceAll(',', '.')) ?? 0;
     }
     return 0;
+  }
+
+  /// Prompt de suggestion des valeurs nutritionnelles d'un aliment
+  /// (aide au remplissage manuel de la fiche d'un aliment perso).
+  static const String promptValeurs = '''
+Tu es un expert en nutrition. Donne les valeurs nutritionnelles APPROXIMATIVES moyennes pour 100 g de l'aliment suivant : « {{NOM}} ».
+Réponds UNIQUEMENT par un objet JSON valide, sans aucun texte autour, au format exact :
+{"kcal": 250, "proteines": 26, "glucides": 0, "lipides": 15}
+Les glucides doivent inclure les sucres. Si l'aliment est inconnu, réponds {"erreur": "inconnu"}.
+''';
+
+  /// Demande au modèle de texte les valeurs /100 g d'un aliment (aide IA
+  /// à la création d'un aliment personnalisé). Renvoie les valeurs ou
+  /// jette [AiException] si l'API échoue ou la réponse est inutilisable.
+  Future<ValeursNutritionnelles> proposerValeurs(String nomAliment) async {
+    final nom = nomAliment.trim();
+    if (nom.isEmpty) {
+      throw const AiException('Donnez d\'abord un nom à l\'aliment.');
+    }
+    final reponse = await http.post(
+      Uri.parse('$baseUrl/chat/completions'),
+      headers: {
+        'Authorization': 'Bearer $cleApi',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'model': modele,
+        'temperature': 0.2,
+        'max_tokens': 256,
+        'messages': [
+          {
+            'role': 'user',
+            'content': promptValeurs.replaceAll('{{NOM}}', nom),
+          },
+        ],
+      }),
+    );
+
+    if (reponse.statusCode != 200) {
+      var detail = utf8.decode(reponse.bodyBytes);
+      if (detail.length > 300) detail = detail.substring(0, 300);
+      throw AiException('API $modele (HTTP ${reponse.statusCode}) : $detail');
+    }
+
+    final data = jsonDecode(utf8.decode(reponse.bodyBytes));
+    final contenu = data['choices'][0]['message']['content'] as String? ?? '';
+    return parseProposition(contenu);
+  }
+
+  /// Extrait les valeurs /100 g d'une réponse texte du modèle. Tolérant
+  /// aux fences markdown et au texte autour du JSON ; borné à des plages
+  /// réalistes (kcal 1-900, macros 0-100 g) pour écarter les réponses
+  /// aberrantes.
+  static ValeursNutritionnelles parseProposition(String contenu) {
+    var texte = contenu.trim();
+    if (texte.startsWith('```')) {
+      texte = texte.replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '');
+      final finFence = texte.lastIndexOf('```');
+      if (finFence != -1) texte = texte.substring(0, finFence);
+    }
+    if (!texte.contains('{')) {
+      throw const FormatException('Aucun JSON trouvé dans la réponse IA');
+    }
+    final debut = texte.indexOf('{');
+    final fin = texte.lastIndexOf('}');
+    if (fin <= debut) {
+      throw const FormatException('Objet JSON invalide');
+    }
+    final Map<String, dynamic> racine;
+    try {
+      racine = jsonDecode(texte.substring(debut, fin + 1))
+          as Map<String, dynamic>;
+    } on FormatException catch (e) {
+      throw FormatException('JSON IA invalide : $e');
+    }
+    if (racine.containsKey('erreur')) {
+      throw const AiException('L\'IA ne connaît pas cet aliment.');
+    }
+    final kcal = _versDouble(racine['kcal'] ?? racine['calories']);
+    if (kcal <= 0) {
+      throw const AiException('L\'IA n\'a pas renvoyé de calories.');
+    }
+    double borne(double v, double max) =>
+        v < 0 ? 0 : (v > max ? max : v);
+    return ValeursNutritionnelles(
+      kcal: kcal > 900 ? 900 : kcal,
+      proteines: borne(
+          _versDouble(racine['proteines'] ?? racine['proteine']), 100),
+      glucides: borne(
+          _versDouble(racine['glucides'] ?? racine['glucide']), 100),
+      lipides: borne(_versDouble(racine['lipides'] ?? racine['lipide']), 100),
+    );
   }
 
   /// Traduit une erreur de l'appel IA en message compréhensible : les
