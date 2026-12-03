@@ -1,0 +1,163 @@
+name: Build AAB (Play Store)
+
+# AAB signé pour la publication Google Play, en complément de build-apk.yml
+# (APK). Déclenché sur push sur main et manuellement (onglet Actions).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Analyse + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # Épinglé : la coque android/ (AGP 8.1.0) est générée sous 3.24.4 ;
+          # un Flutter plus récent la rejette à la configuration Gradle.
+          flutter-version: 3.24.4
+          cache: true
+
+      - name: Dépendances
+        run: flutter pub get
+
+      - name: Analyse statique (non bloquante, infos non fatals)
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests (bloquants)
+        run: flutter test
+
+  aab:
+    name: AAB signé + Release
+    runs-on: ubuntu-latest
+    needs: tests
+    permissions:
+      contents: write
+    env:
+      AVEC_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.4
+          cache: true
+
+      # Le dépôt stocke les binaires (wrapper Gradle, icônes) en Base64
+      # (*.b64) : on les redécode en place avant le build.
+      - name: Décoder les binaires (.b64)
+        run: |
+          find . -name '*.b64' -print0 | while IFS= read -r -d '' f; do
+            base64 -d "$f" > "${f%.b64}" && rm "$f"
+          done
+          chmod +x android/gradlew
+
+      - name: Dépendances
+        run: flutter pub get
+
+      # Signature release via les secrets GitHub (Settings → Secrets and
+      # variables → Actions) : ANDROID_KEYSTORE_BASE64 (keystore .p12 en
+      # Base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEYSTORE_ALIAS.
+      # Sans ces secrets, build.gradle retombe sur la clé debug : l'AAB
+      # reste buildable en test mais NON publiable sur le Play Store.
+      - name: Configurer la signature (secrets)
+        if: env.AVEC_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/azimiam-release.p12
+          cat > android/key.properties <<PROPS
+          storeFile=azimiam-release.p12
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PROPS
+
+      # versionCode = n° de build (GITHUB_RUN_NUMBER) porté par le pubspec :
+      # strictement croissant, requis par le Play Store à chaque upload.
+      - name: Version par n° de build
+        run: |
+          VERSION_BASE=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d '+' -f 1)
+          echo "VERSION_BASE=$VERSION_BASE" >> "$GITHUB_ENV"
+          sed -i -E "s/^version: .*/version: ${VERSION_BASE}+${GITHUB_RUN_NUMBER}/" pubspec.yaml
+          grep '^version:' pubspec.yaml
+          printf "/// Version embarquée (regénérée par la CI au build).\nconst String kVersionApp = '%s';\n" "$(grep '^version:' pubspec.yaml | sed 's/version: *//')" > lib/version.dart
+
+      - name: Build AAB release
+        run: |
+          set -o pipefail
+          flutter build appbundle --release 2>&1 | tee build.log
+
+      # Nom de l'AAB : azimiam-v<version>-<build>.aab
+      - name: Nommer l'AAB (version + n° de build)
+        run: |
+          AAB_FINAL="azimiam-v${VERSION_BASE}-${GITHUB_RUN_NUMBER}.aab"
+          cp build/app/outputs/bundle/release/app-release.aab "$AAB_FINAL"
+          echo "AAB_FINAL=$AAB_FINAL" >> "$GITHUB_ENV"
+          echo "AAB produit : $AAB_FINAL"
+
+      - name: Diagnostique d'échec
+        if: failure()
+        run: |
+          echo "::error::BUILD-ECHEC dernieres lignes du journal:"
+          tail -n 20 build.log | sed 's/^/::error::/' || true
+
+      - name: Publier l'artefact (téléchargeable depuis le run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: azimiam-release-aab
+          path: ${{ env.AAB_FINAL }}
+          retention-days: 30
+
+      # Attache l'AAB à la Release GitHub v<version> (créée si absente).
+      # Ne touche pas aux assets APK existants.
+      - name: Publier la Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_BASE}"
+          NOTES="AAB Android signé pour le Play Store ($TAG, build n°${GITHUB_RUN_NUMBER})."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$AAB_FINAL" --clobber
+          else
+            gh release create "$TAG" "$AAB_FINAL" \
+              --title "Azimiam $TAG" \
+              --notes "$NOTES"
+          fi
+
+      # Nettoyage : on ne garde que l'AAB de la dernière génération dans la
+      # Release (les anciens azimiam-*.aab sont supprimés, les APK restent).
+      - name: Nettoyer la Release (dernier AAB uniquement)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_BASE}"
+          REL_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.id' 2>/dev/null || true)
+          if [ -z "$REL_ID" ]; then
+            echo "Release ${TAG} introuvable : aucun nettoyage."
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?per_page=100" \
+            --paginate --jq '.[] | "\(.id)\t\(.name)"' |
+          while IFS=$'\t' read -r id nom; do
+            case "$nom" in
+              azimiam-*.aab)
+                if [ "$nom" != "$AAB_FINAL" ]; then
+                  echo "  suppression de l'ancien AAB : ${nom} (id ${id})"
+                  gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" || true
+                fi
+                ;;
+            esac
+          done || true
+          echo "Nettoyage terminé."
