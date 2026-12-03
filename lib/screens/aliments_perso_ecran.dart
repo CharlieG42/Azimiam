@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/mini_base.dart';
@@ -73,13 +74,95 @@ class AlimentsPersoEcran extends StatelessWidget {
     );
   }
 
+  Future<void> _exporter(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final contenu = await ServiceBase.instance.exporterAlimentsPerso();
+      // Utiliser share_plus pour proposer l'envoi par mail/cloud
+      // (nécessite le package share_plus)
+      // Pour l'instant, on affiche un snackbar avec le JSON et on copie
+      // dans le presse-papiers pour que l'utilisateur puisse coller.
+      await Clipboard.setData(ClipboardData(text: contenu));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Catalogue exporté (${perso.length} aliments). '
+              'Collez-le dans un fichier ou un mail.'),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Échec de l\'export : $e')),
+      );
+    }
+  }
+
+  Future<void> _importer(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ctrl = TextEditingController();
+    final importe = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Importer un catalogue'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 10,
+          decoration: const InputDecoration(
+            labelText: 'Collez le JSON exporté ici',
+            hintText: '[{"nom":"...", "alias":[], "kcal":..., "proteines":..., "glucides":..., "lipides":...}]',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Importer'),
+          ),
+        ],
+      ),
+    );
+    if (importe != true) return;
+    try {
+      final nb = await ServiceBase.instance.importerAlimentsPerso(ctrl.text);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('$nb aliments importés. Rafraîchissez la liste.')),
+        );
+      // Rafraîchir le catalogue
+      await context.read<Catalogue>().charger();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Échec de l\'import : $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalogue = context.watch<Catalogue>();
     final perso = catalogue.perso;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Mes aliments (${perso.length})')),
+      appBar: AppBar(
+        title: Text('Mes aliments (${perso.length})'),
+        actions: [
+          IconButton(
+            key: const Key('exporterAlimentsPerso'),
+            icon: const Icon(Icons.save_alt),
+            tooltip: 'Exporter',
+            onPressed: () => _exporter(context),
+          ),
+          IconButton(
+            key: const Key('importerAlimentsPerso'),
+            icon: const Icon(Icons.upload_file),
+            tooltip: 'Importer',
+            onPressed: () => _importer(context),
+          ),
+        ],
+      ),
       body: perso.isEmpty
           ? Center(
               child: Padding(
