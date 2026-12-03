@@ -619,6 +619,57 @@ class ServiceBase {
     await db.delete('aliments_perso', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Exporte la liste des aliments perso au format JSON simple.
+  Future<String> exporterAlimentsPerso() async {
+    final perso = await listeAlimentsPerso();
+    final liste = perso.map((a) => {
+      'nom': a.nom,
+      'alias': a.alias,
+      'kcal': a.valeurs.kcal,
+      'proteines': a.valeurs.proteines,
+      'glucides': a.valeurs.glucides,
+      'lipides': a.valeurs.lipides,
+    }).toList();
+    return jsonEncode(liste);
+  }
+
+  /// Importe une liste d'aliments perso depuis un JSON simple.
+  /// [contenu] : JSON généré par [exporterAlimentsPerso].
+  /// [fusion] : si true, fusionne avec les existants ; si false, remplace.
+  /// Renvoie le nombre d'aliments importés.
+  Future<int> importerAlimentsPerso(String contenu, {bool fusion = true}) async {
+    final db = await base;
+    final List<dynamic> liste = jsonDecode(contenu);
+    if (liste.isEmpty) return 0;
+    int importe = 0;
+    if (!fusion) {
+      await db.delete('aliments_perso');
+    }
+    for (final item in liste) {
+      final nom = item['nom']?.toString().trim() ?? '';
+      final alias = (item['alias'] as List? ?? [])
+          .map((a) => a.toString().trim())
+          .where((a) => a.isNotEmpty)
+          .toList();
+      final kcal = double.tryParse(item['kcal'].toString()) ?? 0;
+      final prot = double.tryParse(item['proteines'].toString()) ?? 0;
+      final gluc = double.tryParse(item['glucides'].toString()) ?? 0;
+      final lip = double.tryParse(item['lipides'].toString()) ?? 0;
+      if (nom.isEmpty || kcal <= 0) continue;
+      final id = await db.insert('aliments_perso', {
+        'nom': nom,
+        'alias': jsonEncode(alias),
+        'kcal100': kcal,
+        'prot100': prot,
+        'gluc100': gluc,
+        'lip100': lip,
+        'cree_le': cleInstant(DateTime.now()),
+      });
+      if (id > 0) importe++;
+    }
+    return importe;
+  }
+
   // ------------------------------------------------------------ Favoris
 
   /// Enregistre un favori (snapshot JSON des lignes). Renvoie l'id.
