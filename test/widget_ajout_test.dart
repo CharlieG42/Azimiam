@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:azimiam/data/mini_base.dart';
+import 'package:azimiam/models/repas.dart';
 import 'package:azimiam/models/valeurs.dart';
 import 'package:azimiam/screens/ajout_repas_ecran.dart';
 import 'package:azimiam/state/catalogue.dart';
@@ -206,6 +207,71 @@ void main() {
     expect(find.byType(DatePickerDialog), findsNothing);
     expect(find.text('Mercredi 25 novembre'), findsOneWidget);
   });
+
+  testWidgets(
+      'enregistrer comme modèle depuis l\\u2019écran d\\u2019ajout (v0.8.5)',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // Journal simulé : capture le modèle SANS écrire dans SQLite et
+    // SANS créer de repas (l'écran doit rester ouvert).
+    final journal = _JournalModeleCapture();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<Journal>.value(value: journal),
+        ChangeNotifierProvider<Catalogue>.value(
+          value: Catalogue()..tous = BaseAliments.tous,
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('fr', 'FR')],
+        home: AjoutRepasEcran(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // Une ligne au repas (suggestion de la base).
+    await tester.enterText(
+        find.byKey(const Key('champSaisieAliment')), 'poulet');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Poulet grillé'));
+    await tester.pumpAndSettle();
+
+    // Le bouton n'apparaît qu'avec au moins une ligne.
+    final boutonModele = find.byKey(const Key('boutonEnregistrerModele'));
+    await tester.ensureVisible(boutonModele);
+    await tester.tap(boutonModele);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dialogNomModele')), findsOneWidget);
+
+    // Nom du modèle (pré-rempli avec le type par défaut).
+    final champ = find.descendant(
+      of: find.byKey(const Key('dialogNomModele')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(champ).controller!.text, 'Déjeuner');
+    await tester.enterText(champ, 'Petit-déjeuner maison');
+    await tester.tap(find.byKey(const Key('boutonValiderModele')));
+    await tester.pumpAndSettle();
+
+    // Le modèle est capturé : nom, type du repas, lignes en cours ;
+    // l'écran d'ajout reste ouvert (pas de repas créé).
+    expect(journal.nom, 'Petit-déjeuner maison');
+    expect(journal.type, 'Déjeuner');
+    expect(journal.lignes.length, 1);
+    expect(journal.lignes.first.nom, 'Poulet grillé');
+    expect(journal.repasCrees, 0);
+    expect(find.byType(AjoutRepasEcran), findsOneWidget);
+    expect(find.textContaining('« Petit-déjeuner maison » enregistré comme'),
+        findsOneWidget);
+  });
 }
 
 /// Catalogue simulé (v0.8.2) : capture les ajouts au lieu d’écrire
@@ -229,4 +295,31 @@ class _AlimentAjoute {
   final String nom;
   final ValeursNutritionnelles valeurs;
   _AlimentAjoute(this.nom, this.valeurs);
+}
+
+/// Journal simulé (v0.8.5) : capture l'enregistrement d'un modèle au
+/// lieu d'écrire dans SQLite, et compte les repas réellement créés
+/// (un modèle ne doit PAS créer de repas).
+class _JournalModeleCapture extends Journal {
+  String? nom;
+  String? type;
+  List<LigneRepas> lignes = [];
+  int repasCrees = 0;
+
+  @override
+  Future<void> enregistrerModele({
+    required String nom,
+    required String type,
+    required List<LigneRepas> lignes,
+  }) async {
+    this.nom = nom;
+    this.type = type;
+    this.lignes = List<LigneRepas>.of(lignes);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> ajouter(Repas repas) async {
+    repasCrees++;
+  }
 }

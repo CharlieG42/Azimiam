@@ -279,6 +279,59 @@ class _AjoutRepasEcranState extends State<AjoutRepasEcran> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// v0.8.5 : enregistre les lignes en cours comme modèle de repas
+  /// (favori), sans créer le repas. Le dialogue est pré-rempli avec le
+  /// type choisi, à la manière du cœur de l'accueil.
+  Future<void> _enregistrerModele() async {
+    if (_lignes.isEmpty) return;
+    final journal = context.read<Journal>();
+    final messenger = ScaffoldMessenger.of(context);
+    final controleur = TextEditingController(text: _type);
+    final nom = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('dialogNomModele'),
+        title: const Text('Enregistrer comme modèle'),
+        content: TextField(
+          controller: controleur,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nom du modèle'),
+          onSubmitted: (v) => Navigator.pop(context, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            key: const Key('boutonValiderModele'),
+            onPressed: () => Navigator.pop(context, controleur.text.trim()),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    controleur.dispose();
+    if (nom == null || nom.isEmpty) return;
+    try {
+      await journal.enregistrerModele(
+        nom: nom,
+        type: _type,
+        lignes: List<LigneRepas>.of(_lignes),
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              '« $nom » enregistré comme modèle, réutilisable depuis l\'accueil.'),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Enregistrement du modèle impossible.')),
+      );
+    }
+  }
+
   Future<String?> _sauverPhoto(XFile photo) async {
     try {
       final dossier = await getApplicationDocumentsDirectory();
@@ -533,6 +586,16 @@ class _AjoutRepasEcranState extends State<AjoutRepasEcran> {
             ),
             const SizedBox(height: 12),
 
+            if (_lignes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  key: const Key('boutonEnregistrerModele'),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Enregistrer comme modèle'),
+                  onPressed: _enregistrerModele,
+                ),
+              ),
             FilledButton.icon(
               icon: const Icon(Icons.check),
               label: const Text('Enregistrer le repas'),

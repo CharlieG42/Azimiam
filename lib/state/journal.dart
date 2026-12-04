@@ -102,6 +102,31 @@ class Journal extends ChangeNotifier {
     ));
   }
 
+  /// Renomme un modèle de repas (favori, v0.8.5).
+  Future<void> renommerFavori(FavoriRepas favori, String nom) async {
+    if (favori.id == null) return;
+    await _base.majFavori(favori.id!, nom);
+    await charger();
+  }
+
+  /// Enregistre un modèle de repas (favori) à partir de lignes libres,
+  /// SANS créer de repas (écran d'ajout, v0.8.5) : pour les petits
+  /// déjeuners toujours identiques, on garde la composition sous un
+  /// nom et on la recrée plus tard depuis l'accueil.
+  Future<void> enregistrerModele({
+    required String nom,
+    required String type,
+    required List<LigneRepas> lignes,
+  }) async {
+    await _base.ajouterFavori(FavoriRepas(
+      nom: nom,
+      type: type,
+      creeLe: DateTime.now(),
+      lignes: lignes,
+    ));
+    await charger();
+  }
+
   static List<LigneRepas> _copieLignes(List<LigneRepas> lignes) => lignes
       .map((l) => LigneRepas(
             nom: l.nom,
