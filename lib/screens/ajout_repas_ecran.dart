@@ -18,6 +18,7 @@ import '../state/catalogue.dart';
 import '../state/journal.dart';
 import '../widgets/carte_ligne.dart';
 import '../widgets/dialog_ligne.dart';
+import '../widgets/dialogue_nom.dart';
 
 /// Écran d'ajout d'un repas : photo → analyse IA → correction → enregistrement.
 ///
@@ -281,37 +282,20 @@ class _AjoutRepasEcranState extends State<AjoutRepasEcran> {
 
   /// v0.8.5 : enregistre les lignes en cours comme modèle de repas
   /// (favori), sans créer le repas. Le dialogue est pré-rempli avec le
-  /// type choisi, à la manière du cœur de l'accueil.
+  /// type choisi, à la manière de l'étoile de l'accueil.
   Future<void> _enregistrerModele() async {
     if (_lignes.isEmpty) return;
     final journal = context.read<Journal>();
     final messenger = ScaffoldMessenger.of(context);
-    final controleur = TextEditingController(text: _type);
-    final nom = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('dialogNomModele'),
-        title: const Text('Enregistrer comme modèle'),
-        content: TextField(
-          controller: controleur,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nom du modèle'),
-          onSubmitted: (v) => Navigator.pop(context, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            key: const Key('boutonValiderModele'),
-            onPressed: () => Navigator.pop(context, controleur.text.trim()),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
+    // Le contrôleur vit dans le dialogue (v0.8.5) : libéré seulement une
+    // fois la fermeture réellement terminée.
+    final nom = await demanderNom(
+      context,
+      cle: const Key('dialogNomModele'),
+      cleBouton: const Key('boutonValiderModele'),
+      titre: 'Enregistrer comme modèle',
+      valeurInitiale: _type,
     );
-    controleur.dispose();
     if (nom == null || nom.isEmpty) return;
     try {
       await journal.enregistrerModele(

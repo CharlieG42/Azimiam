@@ -14,6 +14,8 @@ import '../state/activites.dart';
 import '../state/hydratation.dart';
 import '../state/journal.dart';
 import '../state/progression.dart';
+import '../widgets/dialogue_confirmation.dart';
+import '../widgets/dialogue_nom.dart';
 import 'a_propos_ecran.dart';
 import 'activites_ecran.dart';
 import 'ajout_repas_ecran.dart';
@@ -21,7 +23,6 @@ import 'modifier_repas_ecran.dart';
 import 'plan_ecran.dart';
 import 'progression_ecran.dart';
 import 'reglages_ecran.dart';
-import '../widgets/dialogue_confirmation.dart';
 
 /// Icône du groupe de repas sur l'accueil.
 IconData _iconeType(String type) {
@@ -796,31 +797,15 @@ class _CarteRepas extends StatelessWidget {
 Future<void> _renommerModele(
     BuildContext context, Journal journal, FavoriRepas favori) async {
   final messenger = ScaffoldMessenger.of(context);
-  final controleur = TextEditingController(text: favori.nom);
-  final nom = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      key: const Key('dialogRenommerModele'),
-      title: const Text('Renommer le modèle'),
-      content: TextField(
-        controller: controleur,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Nom du modèle'),
-        onSubmitted: (v) => Navigator.pop(context, v.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controleur.text.trim()),
-          child: const Text('Renommer'),
-        ),
-      ],
-    ),
+  // Le contrôleur vit dans le dialogue (v0.8.5) : libéré seulement une
+  // fois la fermeture réellement terminée, plus jamais en plein vol.
+  final nom = await demanderNom(
+    context,
+    cle: const Key('dialogRenommerModele'),
+    titre: 'Renommer le modèle',
+    valeurInitiale: favori.nom,
+    texteBouton: 'Renommer',
   );
-  controleur.dispose();
   if (nom == null || nom.isEmpty) return;
   await journal.renommerFavori(favori, nom);
   if (context.mounted) {
@@ -843,30 +828,11 @@ Future<void> _basculerFavori(
     }
     return;
   }
-  final controleur = TextEditingController(text: repas.type);
-  final nom = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Enregistrer comme modèle'),
-      content: TextField(
-        controller: controleur,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Nom du modèle'),
-        onSubmitted: (v) => Navigator.pop(context, v.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controleur.text.trim()),
-          child: const Text('Enregistrer'),
-        ),
-      ],
-    ),
+  final nom = await demanderNom(
+    context,
+    titre: 'Enregistrer comme modèle',
+    valeurInitiale: repas.type,
   );
-  controleur.dispose();
   if (nom != null && nom.isNotEmpty) {
     await journal.ajouterFavori(repas, nom);
     if (context.mounted) {

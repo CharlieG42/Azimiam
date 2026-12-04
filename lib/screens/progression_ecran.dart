@@ -14,6 +14,7 @@ import '../state/hydratation.dart';
 import '../state/progression.dart';
 import 'reglages_ecran.dart';
 import '../widgets/dialogue_confirmation.dart';
+import '../widgets/dialogue_nom.dart';
 
 /// Écran Progression : IMC, suivi du poids (courbe + historique) et
 /// analyse des apports journaliers (moyennes 7/30 jours, graphique 14 jours).
@@ -83,40 +84,19 @@ class ProgressionEcran extends StatelessWidget {
 /// (v0.8.1) : la puce « Pesée du jour » de l'accueil l'appelle aussi,
 /// le bouton flottant de l'écran Progression ayant été retiré.
 Future<void> saisirPesee(BuildContext context, Progression progression) async {
-  final controleur = TextEditingController(
-    text: progression.dernier?.kg.toStringAsFixed(1) ?? '',
+  // v0.8.5 : le contrôleur vit dans le dialogue (plus de dispose en
+  // plein vol pendant l'animation de fermeture, qui plantait le rendu
+  // du curseur).
+  final saisi = await demanderNom(
+    context,
+    titre: 'Pesée du jour',
+    valeurInitiale: progression.dernier?.kg.toStringAsFixed(1) ?? '',
+    libelle: 'Poids (kg)',
+    suffixe: 'kg',
+    numerique: true,
   );
-  final kg = await showDialog<double>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Pesée du jour'),
-      content: TextField(
-        controller: controleur,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Poids (kg)',
-          suffixText: 'kg',
-        ),
-        onSubmitted: (v) => Navigator.pop(
-            context, double.tryParse(v.replaceAll(',', '.'))),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            double.tryParse(controleur.text.replaceAll(',', '.')),
-          ),
-          child: const Text('Enregistrer'),
-        ),
-      ],
-    ),
-  );
-  controleur.dispose();
+  final kg =
+      saisi == null ? null : double.tryParse(saisi.replaceAll(',', '.'));
   if (kg != null && kg > 0) {
     await progression.ajouterPesee(kg, DateTime.now());
   }
