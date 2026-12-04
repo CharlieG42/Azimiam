@@ -1,4 +1,4 @@
-name: Debug analyze (temporaire v0.8.5)
+name: Debug CI (temporaire v0.8.5)
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   debug:
-    name: Sortie flutter analyze
+    name: Sortie analyze + tests
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,10 +31,17 @@ jobs:
       - name: Analyze et capture de la sortie
         run: flutter analyze --no-fatal-infos > analyze-out.txt 2>&1 || true
 
-      - name: Publier la sortie sur la branche
+      - name: Tests et capture de la sortie
+        run: flutter test --reporter expanded > test-out.txt 2>&1 || true
+
+      - name: Publier les sorties sur la branche
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add analyze-out.txt
-          git commit -m "Diagnostic temporaire : sortie flutter analyze" || echo "rien a committer"
+          git add analyze-out.txt test-out.txt
+          if git diff --cached --quiet; then
+            echo "aucun changement a publier"
+            exit 0
+          fi
+          git commit -m "Diagnostic temporaire : sorties analyze + tests"
           git push

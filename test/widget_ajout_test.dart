@@ -209,7 +209,7 @@ void main() {
   });
 
   testWidgets(
-      'enregistrer comme modèle depuis l\\u2019écran d\\u2019ajout (v0.8.5)',
+      'enregistrer comme modèle depuis l\u2019écran d\u2019ajout (v0.8.5)',
       (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1.0;
