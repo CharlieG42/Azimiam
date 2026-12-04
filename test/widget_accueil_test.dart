@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:azimiam/models/activite.dart';
+import 'package:azimiam/models/favori.dart';
 import 'package:azimiam/models/repas.dart';
 import 'package:azimiam/models/valeurs.dart';
 import 'package:azimiam/screens/a_propos_ecran.dart';
@@ -402,4 +403,142 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'la section Modèles de repas affiche TOUS les modèles (v0.8.5)',
+      (tester) async {
+    // v0.8.5 : plus de take(5), le viewport doit être assez haut pour
+    // les 6 modèles injectés (pattern du test catalogue).
+    tester.view.physicalSize = const Size(800, 10000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final noms = [
+      'Petit-déj maison',
+      'Déj bureau',
+      'Dîner pizza',
+      'Collation',
+      'Barre céréales',
+      'Salade complète',
+    ];
+    final journal = Journal()
+      ..favoris = [
+        for (var i = 0; i < noms.length; i++)
+          FavoriRepas(
+            id: i + 1,
+            nom: noms[i],
+            type: 'Petit-déjeuner',
+            creeLe: DateTime(2026, 12, 1),
+            lignes: [
+              LigneRepas(
+                nom: 'Pain',
+                grammes: 50,
+                pour100: ValeursNutritionnelles(
+                    kcal: 250, proteines: 8, glucides: 50, lipides: 2),
+              ),
+            ],
+          ),
+      ];
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<Journal>.value(value: journal),
+        ChangeNotifierProvider(create: (_) => Progression()),
+        ChangeNotifierProvider(create: (_) => Activites()),
+        ChangeNotifierProvider(create: (_) => Catalogue()),
+        ChangeNotifierProvider(create: (_) => Hydratation()),
+      ],
+      child: const MaterialApp(home: AccueilEcran()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Modèles de repas'), findsOneWidget);
+    // Avant la v0.8.5, seuls les 5 premiers étaient affichés (take(5)).
+    for (final nom in noms) {
+      expect(find.text(nom), findsOneWidget);
+    }
+    // Un bouton de renommage par modèle (v0.8.5).
+    expect(find.byIcon(Icons.edit_outlined), findsNWidgets(noms.length));
+  });
+
+  testWidgets('renommer un modèle de repas (v0.8.5)', (tester) async {
+    tester.view.physicalSize = const Size(800, 10000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final journal = _JournalFauxAccueil()
+      ..favoris = [
+        FavoriRepas(
+          id: 7,
+          nom: 'Petit-déj',
+          type: 'Petit-déjeuner',
+          creeLe: DateTime(2026, 12, 1),
+          lignes: [
+            LigneRepas(
+              nom: 'Pain',
+              grammes: 50,
+              pour100: ValeursNutritionnelles(
+                  kcal: 250, proteines: 8, glucides: 50, lipides: 2),
+            ),
+          ],
+        ),
+      ];
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<Journal>.value(value: journal),
+        ChangeNotifierProvider(create: (_) => Progression()),
+        ChangeNotifierProvider(create: (_) => Activites()),
+        ChangeNotifierProvider(create: (_) => Catalogue()),
+        ChangeNotifierProvider(create: (_) => Hydratation()),
+      ],
+      child: const MaterialApp(home: AccueilEcran()),
+    ));
+    await tester.pumpAndSettle();
+
+    // L'icône ✎ ouvre le dialogue pré-rempli avec le nom actuel.
+    await tester.tap(find.byKey(const Key('renommerModele-7')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dialogRenommerModele')), findsOneWidget);
+    final champ = find.descendant(
+      of: find.byKey(const Key('dialogRenommerModele')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(champ).controller!.text, 'Petit-déj');
+
+    await tester.enterText(champ, 'Petit-déjeuner maison');
+    await tester.tap(find.widgetWithText(FilledButton, 'Renommer'));
+    await tester.pumpAndSettle();
+
+    // Le faux journal a capturé l'appel, la tuile affiche le nouveau nom.
+    expect(journal.renomme?.id, 7);
+    expect(journal.nomRenomme, 'Petit-déjeuner maison');
+    expect(find.text('Petit-déjeuner maison'), findsOneWidget);
+    expect(find.byKey(const Key('dialogRenommerModele')), findsNothing);
+    expect(find.textContaining('Modèle renommé en'), findsOneWidget);
+  });
+}
+
+/// Journal simulé (v0.8.5) : capture le renommage d'un modèle au lieu
+/// d'écrire dans SQLite (indisponible en test widget) et met à jour la
+/// liste en mémoire comme le ferait [Journal.renommerFavori].
+class _JournalFauxAccueil extends Journal {
+  FavoriRepas? renomme;
+  String? nomRenomme;
+
+  @override
+  Future<void> renommerFavori(FavoriRepas favori, String nom) async {
+    renomme = favori;
+    nomRenomme = nom;
+    favoris = favoris
+        .map((f) => f.id == favori.id
+            ? FavoriRepas(
+                id: f.id,
+                nom: nom,
+                type: f.type,
+                creeLe: f.creeLe,
+                lignes: f.lignes,
+              )
+            : f)
+        .toList();
+    notifyListeners();
+  }
 }

@@ -698,6 +698,13 @@ class ServiceBase {
         .toList();
   }
 
+  /// Renomme un favori (modèle de repas, v0.8.5).
+  Future<void> majFavori(int id, String nom) async {
+    final db = await base;
+    await db
+        .update('favoris', {'nom': nom}, where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> supprimerFavori(int id) async {
     final db = await base;
     await db.delete('favoris', where: 'id = ?', whereArgs: [id]);

@@ -18,6 +18,7 @@ import '../state/catalogue.dart';
 import '../state/journal.dart';
 import '../widgets/carte_ligne.dart';
 import '../widgets/dialog_ligne.dart';
+import '../widgets/dialogue_nom.dart';
 
 /// Écran d'ajout d'un repas : photo → analyse IA → correction → enregistrement.
 ///
@@ -279,6 +280,42 @@ class _AjoutRepasEcranState extends State<AjoutRepasEcran> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// v0.8.5 : enregistre les lignes en cours comme modèle de repas
+  /// (favori), sans créer le repas. Le dialogue est pré-rempli avec le
+  /// type choisi, à la manière de l'étoile de l'accueil.
+  Future<void> _enregistrerModele() async {
+    if (_lignes.isEmpty) return;
+    final journal = context.read<Journal>();
+    final messenger = ScaffoldMessenger.of(context);
+    // Le contrôleur vit dans le dialogue (v0.8.5) : libéré seulement une
+    // fois la fermeture réellement terminée.
+    final nom = await demanderNom(
+      context,
+      cle: const Key('dialogNomModele'),
+      cleBouton: const Key('boutonValiderModele'),
+      titre: 'Enregistrer comme modèle',
+      valeurInitiale: _type,
+    );
+    if (nom == null || nom.isEmpty) return;
+    try {
+      await journal.enregistrerModele(
+        nom: nom,
+        type: _type,
+        lignes: List<LigneRepas>.of(_lignes),
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              '« $nom » enregistré comme modèle, réutilisable depuis l\'accueil.'),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Enregistrement du modèle impossible.')),
+      );
+    }
+  }
+
   Future<String?> _sauverPhoto(XFile photo) async {
     try {
       final dossier = await getApplicationDocumentsDirectory();
@@ -533,6 +570,16 @@ class _AjoutRepasEcranState extends State<AjoutRepasEcran> {
             ),
             const SizedBox(height: 12),
 
+            if (_lignes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  key: const Key('boutonEnregistrerModele'),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Enregistrer comme modèle'),
+                  onPressed: _enregistrerModele,
+                ),
+              ),
             FilledButton.icon(
               icon: const Icon(Icons.check),
               label: const Text('Enregistrer le repas'),

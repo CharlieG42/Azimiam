@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/favori.dart';
 import '../models/repas.dart';
 import '../models/valeurs.dart';
 import '../services/service_hydratation.dart';
@@ -13,6 +14,8 @@ import '../state/activites.dart';
 import '../state/hydratation.dart';
 import '../state/journal.dart';
 import '../state/progression.dart';
+import '../widgets/dialogue_confirmation.dart';
+import '../widgets/dialogue_nom.dart';
 import 'a_propos_ecran.dart';
 import 'activites_ecran.dart';
 import 'ajout_repas_ecran.dart';
@@ -20,7 +23,6 @@ import 'modifier_repas_ecran.dart';
 import 'plan_ecran.dart';
 import 'progression_ecran.dart';
 import 'reglages_ecran.dart';
-import '../widgets/dialogue_confirmation.dart';
 
 /// Icône du groupe de repas sur l'accueil.
 IconData _iconeType(String type) {
@@ -298,7 +300,7 @@ class _Contenu extends StatelessWidget {
               ),
             ],
           ),
-          // ----- Repas fréquents (favoris) -----
+          // ----- Modèles de repas (favoris, v0.8.5) -----
           if (journal.favoris.isNotEmpty) ...[
             Card(
               child: Padding(
@@ -307,11 +309,18 @@ class _Contenu extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Repas fréquents',
+                      'Modèles de repas',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Touchez un modèle pour le recréer aujourd\'hui ; '
+                      'l\'étoile sur un repas l\'enregistre comme modèle.',
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
                     const SizedBox(height: 4),
-                    for (final favori in journal.favoris.take(5))
+                    for (final favori in journal.favoris)
                       Dismissible(
                         key: ValueKey('favori-${favori.id}'),
                         direction: DismissDirection.endToStart,
@@ -319,7 +328,7 @@ class _Contenu extends StatelessWidget {
                         confirmDismiss: (_) async =>
                             await confirmerSuppression(context,
                                 message:
-                                    'Retirer « ${favori.nom} » des repas fréquents ?'),
+                                    'Retirer « ${favori.nom} » des modèles de repas ?'),
                         onDismissed: (_) =>
                             journal.supprimerFavori(favori.id!),
                         background: Container(
@@ -341,7 +350,13 @@ class _Contenu extends StatelessWidget {
                           subtitle: Text(
                             '${favori.type} · ${favori.total.kcal.round()} kcal',
                           ),
-                          trailing: const Icon(Icons.playlist_add),
+                          trailing: IconButton(
+                            key: ValueKey('renommerModele-${favori.id}'),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                            tooltip: 'Renommer',
+                            onPressed: () =>
+                                _renommerModele(context, journal, favori),
+                          ),
                           onTap: () async {
                             await journal.recreerFavori(favori);
                             if (context.mounted) {
@@ -736,8 +751,8 @@ class _CarteRepas extends StatelessWidget {
               ),
               IconButton(
                 tooltip: estFavori
-                    ? 'Retirer des favoris'
-                    : 'Ajouter aux favoris',
+                    ? 'Retirer des modèles de repas'
+                    : 'Enregistrer comme modèle',
                 icon: Icon(
                   estFavori ? Icons.star : Icons.star_border,
                   color: estFavori ? Colors.amber.shade700 : Colors.grey,
@@ -776,7 +791,31 @@ class _CarteRepas extends StatelessWidget {
   }
 }
 
-/// Bascule le favori d'un repas : retire si déjà favori, sinon demande un
+/// Renomme un modèle de repas (v0.8.5) : dialogue de saisie pré-rempli.
+/// Top-level comme [_basculerFavori] : le messenger est capturé avant le
+/// dialogue (leçon v0.8.2), le snackbar reste fiable à la reprise.
+Future<void> _renommerModele(
+    BuildContext context, Journal journal, FavoriRepas favori) async {
+  final messenger = ScaffoldMessenger.of(context);
+  // Le contrôleur vit dans le dialogue (v0.8.5) : libéré seulement une
+  // fois la fermeture réellement terminée, plus jamais en plein vol.
+  final nom = await demanderNom(
+    context,
+    cle: const Key('dialogRenommerModele'),
+    titre: 'Renommer le modèle',
+    valeurInitiale: favori.nom,
+    texteBouton: 'Renommer',
+  );
+  if (nom == null || nom.isEmpty) return;
+  await journal.renommerFavori(favori, nom);
+  if (context.mounted) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Modèle renommé en « $nom ».')),
+    );
+  }
+}
+
+/// Bascule le favori d'un repas : retire si déjà modèle, sinon demande un
 /// nom et enregistre le snapshot des lignes.
 Future<void> _basculerFavori(
     BuildContext context, Journal journal, Repas repas) async {
@@ -784,40 +823,21 @@ Future<void> _basculerFavori(
     await journal.retirerFavori(repas);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Retiré des favoris.')),
+        const SnackBar(content: Text('Retiré des modèles de repas.')),
       );
     }
     return;
   }
-  final controleur = TextEditingController(text: repas.type);
-  final nom = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Ajouter aux favoris'),
-      content: TextField(
-        controller: controleur,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Nom du favori'),
-        onSubmitted: (v) => Navigator.pop(context, v.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controleur.text.trim()),
-          child: const Text('Ajouter'),
-        ),
-      ],
-    ),
+  final nom = await demanderNom(
+    context,
+    titre: 'Enregistrer comme modèle',
+    valeurInitiale: repas.type,
   );
-  controleur.dispose();
   if (nom != null && nom.isNotEmpty) {
     await journal.ajouterFavori(repas, nom);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('« $nom » ajouté aux favoris.')),
+        SnackBar(content: Text('« $nom » enregistré comme modèle.')),
       );
     }
   }

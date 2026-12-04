@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/mini_base.dart';
+import '../services/service_base.dart';
 import '../state/catalogue.dart';
 import '../widgets/aide_ia_aliment.dart';
 import '../widgets/dialog_nouvel_aliment.dart';
@@ -76,6 +77,9 @@ class AlimentsPersoEcran extends StatelessWidget {
 
   Future<void> _exporter(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Compteur capturé AVANT l'await : le message reste exact même si
+    // le catalogue change pendant l'export.
+    final nbAliments = context.read<Catalogue>().perso.length;
     try {
       final contenu = await ServiceBase.instance.exporterAlimentsPerso();
       // Utiliser share_plus pour proposer l'envoi par mail/cloud
@@ -85,7 +89,7 @@ class AlimentsPersoEcran extends StatelessWidget {
       await Clipboard.setData(ClipboardData(text: contenu));
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Catalogue exporté (${perso.length} aliments). '
+          content: Text('Catalogue exporté ($nbAliments aliments). '
               'Collez-le dans un fichier ou un mail.'),
           duration: const Duration(seconds: 8),
         ),
