@@ -4,10 +4,7 @@ Analyzing Azimiam...
    info • Use 'const' with the constructor to improve performance • lib/screens/a_propos_ecran.dart:59:20 • prefer_const_constructors
    info • Use 'const' with the constructor to improve performance • lib/screens/a_propos_ecran.dart:62:25 • prefer_const_constructors
    info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/ajout_repas_ecran.dart:139:17 • use_build_context_synchronously
-  error • Undefined name 'ServiceBase' • lib/screens/aliments_perso_ecran.dart:80:29 • undefined_identifier
-  error • Undefined name 'perso' • lib/screens/aliments_perso_ecran.dart:88:47 • undefined_identifier
-  error • Undefined name 'ServiceBase' • lib/screens/aliments_perso_ecran.dart:129:24 • undefined_identifier
-   info • Don't use 'BuildContext's across async gaps • lib/screens/aliments_perso_ecran.dart:135:13 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/aliments_perso_ecran.dart:139:13 • use_build_context_synchronously
    info • Use 'const' with the constructor to improve performance • lib/screens/progression_ecran.dart:562:24 • prefer_const_constructors
    info • Don't use 'BuildContext's across async gaps • lib/screens/reglages_ecran.dart:159:11 • use_build_context_synchronously
    info • The import of 'package:flutter/foundation.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' • lib/services/affichage_erreurs.dart:1:8 • unnecessary_import
@@ -25,4 +22,4 @@ Analyzing Azimiam...
    info • Use 'const' with the constructor to improve performance • test/widget_ajout_test.dart:235:15 • prefer_const_constructors
    info • Use 'const' with the constructor to improve performance • test/widgets_carte_ligne_test.dart:57:16 • prefer_const_constructors
 
-24 issues found. (ran in 14.8s)
+21 issues found. (ran in 15.2s)
