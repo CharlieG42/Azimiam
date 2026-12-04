@@ -1,0 +1,40 @@
+name: Debug analyze (temporaire v0.8.5)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    name: Sortie flutter analyze
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.4
+          cache: true
+
+      - name: Dependances
+        run: flutter pub get
+
+      - name: Analyze et capture de la sortie
+        run: flutter analyze --no-fatal-infos > analyze-out.txt 2>&1 || true
+
+      - name: Publier la sortie sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analyze-out.txt
+          git commit -m "Diagnostic temporaire : sortie flutter analyze" || echo "rien a committer"
+          git push
